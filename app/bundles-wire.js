@@ -271,6 +271,7 @@ export function mountBundlesWire(ctx) {
       const carbonOf = (w) => {
         if (!(ST.model.elements > SLICE_ELEMENTS || ST.model.triangles > 1000000)) return carbonTotal(w);
         const version = fileVersion(w.api, w.mid);   // FX.1315: a write to the file drops a figure half read, and one already worked out
+        if (version < 0) return null;   // closed: the next model is on its way
         if (big?.model !== ST.model || big.version !== version) {
           const job = big = { model: ST.model, version, r: null }, alive = () => big === job && ST.model === job.model && ST.mode === 'ifc' && fileVersion(w.api, w.mid) === version;
           carbonTotalAsync(w, { alive }).then(

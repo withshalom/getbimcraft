@@ -48,6 +48,15 @@ ok(runNow(count(100)) === 5050 && await runSliced(count(100), { sliceMs: 0 }) ==
 let asked = 0;
 ok(await runSliced(count(100), { sliceMs: 0, alive: () => ++asked < 5 }) === null && asked === 5, 'alive() false stops it, with null');
 
+globalThis.document = { hidden: true };   // a hidden tab: its timers are held back, so the thread is handed back by message
+let timers = 0;
+const realTimeout = globalThis.setTimeout;
+globalThis.setTimeout = (...a) => { timers++; return realTimeout(...a); };
+const hiddenSum = await runSliced(count(100), { sliceMs: 0 });
+globalThis.setTimeout = realTimeout;
+delete globalThis.document;
+ok(hiddenSum === 5050 && timers === 0, 'in a hidden tab it finishes without timers');
+
 console.log('== the property index');
 const a = await open();
 const whole = P.propertyIndex(WebIFC, a.api, a.mid, a.model);

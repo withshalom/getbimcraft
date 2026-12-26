@@ -30,7 +30,7 @@ export function mountColorBy(ctx) {
     if (ST.propIx || !model || !api) return ST.propIx;
     if (!(model.elements > SLICE_ELEMENTS)) return index();
     const version = fileVersion(api, model.modelID);
-    if (warming?.model === model && warming.version === version) return null;
+    if (version < 0 || (warming?.model === model && warming.version === version)) return null;   // < 0: closed, the next model is on its way
     const job = warming = { model, version };
     const alive = () => warming === job && !ST.propIx && ST.model === model && fileVersion(api, model.modelID) === version;
     propertyIndexAsync(WebIFC, api, model.modelID, model, { alive }).then(

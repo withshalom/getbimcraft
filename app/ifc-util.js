@@ -22,12 +22,20 @@ export function runNow(steps) {
   while (!s.done) s = steps.next();
   return s.value;
 }
+/** Hands the page its thread back. A hidden tab runs timers about once a second (later once a minute), which would stretch sliced
+ *  work to minutes, so there a message is sent instead: it is not held back. */
+const giveBack = () => new Promise((r) => {
+  if (typeof document === 'undefined' || !document.hidden) { setTimeout(r, 0); return; }
+  const channel = new MessageChannel();
+  channel.port1.onmessage = () => { channel.port1.close(); r(); };
+  channel.port2.postMessage(null);
+});
 /** The same value worked out in slices of about `sliceMs`, giving the page back between them. null when `alive()` says stop. */
 export async function runSliced(steps, { sliceMs = 12, alive = () => true } = {}) {
   let t0 = performance.now(), s = steps.next();
   while (!s.done) {
     if (performance.now() - t0 >= sliceMs) {
-      await new Promise((r) => setTimeout(r, 0));
+      await giveBack();
       if (!alive()) return null;
       t0 = performance.now();
     }
