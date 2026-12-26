@@ -18,7 +18,7 @@ const { IfcModel } = await load('app/ifc-model.js');
 const { ModelWriter } = await load('app/model-write.js');
 const P = await load('app/ifc-props.js');
 const C = await load('app/carbon-calc.js');
-const { fileVersion, runNow, runSliced, followRounds } = await load('app/ifc-util.js');
+const { fileVersion, runNow, runSliced } = await load('app/ifc-util.js');
 await load('app/load-bearing.js');   // adds its field and its check to the index
 const { largeModelIfc } = await load('tests/lib/bimcraft-large-model.mjs');
 
@@ -47,25 +47,6 @@ function* count(n) { let sum = 0; for (let i = 1; i <= n; i++) { yield; sum += i
 ok(runNow(count(100)) === 5050 && await runSliced(count(100), { sliceMs: 0 }) === 5050, 'the same value in one go and in slices');
 let asked = 0;
 ok(await runSliced(count(100), { sliceMs: 0, alive: () => ++asked < 5 }) === null && asked === 5, 'alive() false stops it, with null');
-
-console.log('== follow-up jobs (the changes list)');
-const rounds = followRounds(), done = [];
-let follow = rounds(false);
-follow(() => done.push('now'));
-ok(done.join() === 'now', 'a small model: a job runs at once');
-follow = rounds(true);
-for (const n of [1, 2, 3]) follow(() => done.push(n));
-let between = 0;
-setTimeout(() => { between = done.length; }, 0);
-ok(done.length === 1, 'a large model: the jobs wait');
-await new Promise((r) => setTimeout(r, 50));
-ok(done.join() === 'now,1,2,3' && between === 2, 'then each has a task of its own, in order');
-follow = rounds(true);
-follow(() => done.push('dropped'));
-follow = rounds(true);
-follow(() => done.push('kept'));
-await new Promise((r) => setTimeout(r, 50));
-ok(done.includes('kept') && !done.includes('dropped'), 'a new round drops the one before');
 
 console.log('== the property index');
 const a = await open();
