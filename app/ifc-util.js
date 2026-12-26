@@ -14,6 +14,47 @@
 
 export const code = (api, name) => api.GetTypeCodeFromName(name);
 
+/** A model with more elements than this is read in slices where nobody waits for the answer; a smaller one at once. */
+export const SLICE_ELEMENTS = 1000;
+/** Long work written as a generator that yields where it may pause: its value, worked out in one go. */
+export function runNow(steps) {
+  let s = steps.next();
+  while (!s.done) s = steps.next();
+  return s.value;
+}
+/** The same value worked out in slices of about `sliceMs`, giving the page back between them. null when `alive()` says stop. */
+export async function runSliced(steps, { sliceMs = 12, alive = () => true } = {}) {
+  let t0 = performance.now(), s = steps.next();
+  while (!s.done) {
+    if (performance.now() - t0 >= sliceMs) {
+      await new Promise((r) => setTimeout(r, 0));
+      if (!alive()) return null;
+      t0 = performance.now();
+    }
+    s = steps.next();
+  }
+  return alive() ? s.value : null;
+}
+/** Rounds of follow-up jobs. `round(apart)` → follow(job): with `apart` each job gets a task of its own (the page breathes
+ *  between them), else it runs at once. A new round drops what is left of the one before: it asks for the same work again. */
+export function followRounds() {
+  let current = null;
+  return (apart) => {
+    const jobs = current = [];
+    const next = () => setTimeout(() => {
+      if (current !== jobs) return;
+      try { jobs.shift()(); } catch (e) { console.error(e); }
+      if (jobs.length) next();
+    }, 0);
+    return (job) => { if (!apart) job(); else if (jobs.push(job) === 1) next(); };
+  };
+}
+/** A number that changes with every write to the model (the engine's own count): work read in slices is dropped when it does.
+ *  -1 when the model is closed; 0 with an engine that keeps no count. */
+export function fileVersion(api, mid) {
+  try { return api.file ? api.file(mid).version : 0; } catch (e) { return -1; }
+}
+
 /** web-ifc keeps listing a line after DeleteLine; deleted ids are remembered here and left out of ids(). */
 const deleted = new WeakMap();
 const gone = (api, mid) => { let m = deleted.get(api); if (!m) deleted.set(api, (m = new Map())); if (!m.has(mid)) m.set(mid, new Set()); return m.get(mid); };
